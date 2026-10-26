@@ -1,53 +1,68 @@
-import CampersCRUD from './routes/campersCRUD.js';
-import config from './utils/config.js';
-import session from 'express-session';
-import mongoStore from 'connect-mongo';
 import express from 'express';
 import cors from 'cors';
-import morgan from 'morgan';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
 import path from 'path';
-import mongoose from 'mongoose';
 import handlebars from 'express-handlebars';
+import config from './utils/config.js';
+import { ensureDb } from './utils/db.js';
+import { requirePageAuth } from './middleware/requireAuth.js';
+import CampersCRUD from './routes/campersCRUD.js';
+import MonitorsCRUD from './routes/monitorsCRUD.js';
 import LoginRoutes from './routes/login.js';
 import PDFRoute from './routes/pdfRoute.js';
 
 const app = express();
-const PORT = process.env.PORT || 3000;
 
-app.use(cors());
-// app.use(morgan('dev'));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-console.log(config.mongodbUri);
+// Detrás del proxy de Vercel: necesario para que el rate limit vea la IP real.
+app.set('trust proxy', 1);
 
-mongoose.connect(config.mongodbUri, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-});
+// CSP desactivada: el dashboard usa Tailwind por CDN y scripts propios.
+app.use(helmet({ contentSecurityPolicy: false }));
+// En desarrollo se acepta el front servido desde localhost/127.0.0.1 en cualquier puerto.
+const isLocalOrigin = (origin) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 app.use(
-  session({
-    store: mongoStore.create({
-      mongoUrl: config.mongodbUri,
-      ttl: 60000,
-    }),
-    secret: config.SECRET,
-    resave: true,
-    saveUninitialized: true,
+  cors({
+    origin: (origin, callback) =>
+      callback(null, !origin || config.allowedOrigins.includes(origin) || (!config.isProd && isLocalOrigin(origin))),
+    methods: ['GET', 'POST', 'PUT', 'DELETE'],
   })
 );
+app.use(express.json({ limit: '50kb' }));
+app.use(cookieParser());
+
+// Datos personales y de salud: que ni el navegador ni un proxy los guarden en caché.
+app.use(['/api', '/dashboard'], (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 
 app.use(express.static(path.join(process.cwd(), 'public')));
 app.engine('handlebars', handlebars.engine());
 app.set('views', path.join(process.cwd(), 'src', 'views'));
 app.set('view engine', 'handlebars');
 
-app.use('/api/campers', new CampersCRUD().getRouter());
 app.use('/login', new LoginRoutes().getRouter());
+app.get('/dashboard', requirePageAuth, (req, res) => {
+  res.render('campers', { campYear: config.campYear });
+});
+app.use('/api', ensureDb);
+app.use('/api/campers', new CampersCRUD().getRouter());
+app.use('/api/monitors', new MonitorsCRUD().getRouter());
 app.use('/api/pdf', new PDFRoute().getRouter());
-app.get('/', (req, res) => {
-  res.redirect('/login');
+app.get('/', (req, res) => res.redirect('/login'));
+
+app.use((req, res) => res.status(404).json({ error: 'No encontrado' }));
+app.use((error, req, res, next) => {
+  if (error.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON inválido' });
+  if (error.type === 'entity.too.large') return res.status(413).json({ error: 'Solicitud demasiado grande' });
+  console.error(error);
+  res.status(500).json({ error: 'Error interno del servidor' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
-});
+// En Vercel la app se exporta; en local se levanta el servidor.
+if (!process.env.VERCEL) {
+  app.listen(config.port, () => console.log(`Server is running on port ${config.port}`));
+}
+
+export default app;

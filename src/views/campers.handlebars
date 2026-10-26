@@ -1,89 +1,177 @@
+<header class="topbar">
+    <div class="topbar__inner">
+        <span class="brand"><img src="/img/Logo.svg" alt="">Moval</span>
+        <button id="logoutBtn" class="linkbtn">Cerrar sesión</button>
+    </div>
+</header>
 
+<main class="container">
+    <div class="pagehead">
+        <h1>Campamento</h1>
+        <div class="pagehead__tools">
+            <select id="yearSelect" class="input" data-current-year="{{campYear}}" aria-label="Edición"></select>
+            <button id="addCamper" class="btn btn--primary">Agregar campamentista</button>
+        </div>
+    </div>
+    <p class="summary" id="summary"></p>
 
+    <nav class="tabs" aria-label="Secciones">
+        <button class="tab" id="tabCampers" aria-selected="true">Campamentistas</button>
+        <button class="tab" id="tabMonitors" aria-selected="false">Monitores</button>
+    </nav>
 
+    <div id="statusMessage" class="notice hidden" role="alert"></div>
 
-    <div class="max-w-7xl mx-auto">
-        <div class="bg-white rounded-2xl shadow-xl p-8 mb-6">
-            <h1 class="text-4xl font-bold text-gray-800 mb-2">Lista de Campamentistas</h1>
-            <p class="text-gray-600">Haz clic en cualquier campamentista para ver información detallada</p>
-            
-            <div class="mt-6 flex items-center gap-4">
-                <input 
-                    type="text" 
-                    id="searchInput"
-                    placeholder="Buscar por nombre o cédula..."
-                    class="w-full px-4 py-3 rounded-lg border-2 border-gray-200 focus:border-indigo-500 focus:outline-none transition-colors"
-                >
-                <button class="w-max px-4 py-3 color-primary text-white rounded-lg hover:bg-green-900 transition-colors" onclick="generatePDF()">
-                     PDF
-                </button>
-            </div>
+    <section id="campersView">
+        <div class="toolbar">
+            <input type="search" id="searchInput" class="input search" placeholder="Buscar por nombre o cédula" aria-label="Buscar">
+            <select id="paidFilter" class="input" aria-label="Filtrar por pago">
+                <option value="all">Todos</option>
+                <option value="paid">Pagaron</option>
+                <option value="unpaid">Sin pagar</option>
+            </select>
+            <select id="monitorFilter" class="input" aria-label="Filtrar por monitor"></select>
+            <select id="sortSelect" class="input" aria-label="Ordenar">
+                <option value="">Ordenar…</option>
+                <option value="name:1">Nombre (A-Z)</option>
+                <option value="age:1">Edad (menor a mayor)</option>
+                <option value="age:-1">Edad (mayor a menor)</option>
+                <option value="isPaid:1">Sin pagar primero</option>
+            </select>
+            <span class="toolbar__spacer"></span>
+            <a id="pdfLink" href="/api/pdf/generate" class="btn">Descargar PDF</a>
         </div>
 
-        <div class="bg-white rounded-2xl shadow-xl overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="w-full">
-                    <thead class="color-primary text-white">
+        <div class="tablebox">
+            <div class="table-scroll">
+                <table class="table">
+                    <thead>
                         <tr>
-                            <th class="px-6 py-4 text-left text-sm font-semibold cursor-pointer" onclick="orderByName()">Nombre</th>
-                            <th class="px-6 py-4 text-left text-sm font-semibold cursor-pointer" onclick="orderByAge()">Edad</th>
-                            <th class="px-6 py-4 text-left text-sm font-semibold">Cedula</th>
-                            <th class="px-6 py-4 text-left text-sm font-semibold">Contacto Padre/Tutor</th>
-                            <th class="px-6 py-4 text-center text-sm font-semibold">Acción</th>
+                            <th data-sort="name">Nombre</th>
+                            <th data-sort="age">Edad</th>
+                            <th>Cédula</th>
+                            <th>Contacto padre/tutor</th>
+                            <th>Monitor</th>
+                            <th data-sort="isPaid">Pago</th>
+                            <th></th>
                         </tr>
                     </thead>
-                    <tbody id="tableBody">
-                    </tbody>
+                    <tbody id="tableBody"></tbody>
                 </table>
             </div>
         </div>
-    </div>
+    </section>
 
-    <div id="modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-        <div class="modal-content bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
-            <div class="color-primary text-white p-6 rounded-t-2xl flex justify-between items-center sticky top-0 z-10">
-                <h2 id="modalTitle" class="text-2xl font-bold">Información del Campamentista</h2>
-                <button onclick="closeModal()" class="hover:bg-white hover:bg-opacity-20 rounded-full p-2 transition-colors">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                    </svg>
-                </button>
-            </div>
-
-            <div id="modalContent" class="p-6">
+    <section id="monitorsView" hidden>
+        <div class="toolbar">
+            <p class="muted" style="align-self:center">Los monitores son el referente de cada chico. Asignalos desde la ficha del campamentista.</p>
+            <span class="toolbar__spacer"></span>
+            <button id="addMonitor" class="btn btn--primary">Agregar monitor</button>
+        </div>
+        <div class="tablebox">
+            <div class="table-scroll">
+                <table class="table">
+                    <thead>
+                        <tr><th>Nombre</th><th>Teléfono</th><th>Chicos a cargo</th><th></th></tr>
+                    </thead>
+                    <tbody id="monitorBody"></tbody>
+                </table>
             </div>
         </div>
+    </section>
+</main>
+
+<div id="modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="dialog">
+        <div class="dialog__head">
+            <h2 id="modalTitle">Ficha</h2>
+            <button id="modalClose" class="dialog__close" aria-label="Cerrar">&times;</button>
+        </div>
+        <div id="modalContent" class="dialog__body"></div>
+        <div class="dialog__foot">
+            <button id="modalEdit" class="btn">Editar</button>
+        </div>
     </div>
+</div>
 
-    <script>
+<div id="formModal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="formTitle">
+    <form class="dialog" id="camperForm" novalidate>
+        <div class="dialog__head">
+            <h2 id="formTitle">Agregar campamentista</h2>
+            <button type="button" id="formClose" class="dialog__close" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="dialog__body">
+            <div class="form">
+                <h3>Datos personales</h3>
+                <div class="field full"><label for="f_name">Nombre completo</label><input id="f_name" class="input" required maxlength="100" autocomplete="off"></div>
+                <div class="field"><label for="f_age">Edad</label><input id="f_age" class="input" type="number" min="1" max="25" required></div>
+                <div class="field"><label for="f_dni">Cédula (sin puntos ni guión)</label><input id="f_dni" class="input" inputmode="numeric" required maxlength="12" autocomplete="off"></div>
+                <div class="field full"><label for="f_direction">Domicilio</label><input id="f_direction" class="input" required maxlength="100" autocomplete="off"></div>
 
+                <h3>Contacto</h3>
+                <div class="field"><label for="f_parentsCellphone">Celular de padre/madre</label><input id="f_parentsCellphone" class="input" inputmode="tel" required maxlength="12" placeholder="09X XXX XXX" autocomplete="off"></div>
+                <div class="field"><label for="f_telephone">Teléfono particular <span class="muted">(opcional)</span></label><input id="f_telephone" class="input" inputmode="tel" maxlength="12" autocomplete="off"></div>
 
-                const campamentistas = [
-        {{#each campers}}
-            {
-                id: {{this.index}},
-                nombre: "{{this.name}}",
-                edad: {{this.age}},
-                direccion: "{{this.direction}}",
-                cedula: "{{this.dni}}",
-                telefonoFijo: "{{this.telephone}}",
-                celularPadres: "{{this.parentsCellphone}}",
-                hospital: "{{this.hospital}}",
-                emergenciaMedica: "{{this.medicalEmergency}}",
-                suceptible: "{{this.susceptibleIllness}}",
-                medicaciones: [{{#each this.medications}}
-                    {
-                        nombre: "{{this.name}}",
-                        dosis: "{{this.dosage}}"
-                    }{{#unless @last}},{{/unless}}
-                {{/each}}],
-                illness: "{{this.illness}}",
-                treatment: "{{this.treatment}}",
-                contraindications: "{{this.contraindications}}",
-                isPaid: {{this.isPaid}},
-            },
-        {{/each}}
-        ];
-    </script>
+                <h3>Salud</h3>
+                <div class="field"><label for="f_hospital">Sociedad médica</label><input id="f_hospital" class="input" required maxlength="100" autocomplete="off"></div>
+                <div class="field"><label for="f_medicalEmergency">Emergencia médica</label><input id="f_medicalEmergency" class="input" required maxlength="100" autocomplete="off"></div>
+                <div class="field"><label for="f_illness">Enfermedad</label><input id="f_illness" class="input" maxlength="100" placeholder="Ninguna" autocomplete="off"></div>
+                <div class="field"><label for="f_treatment">Tratamiento</label><input id="f_treatment" class="input" maxlength="100" placeholder="Ninguno" autocomplete="off"></div>
+                <div class="field full"><label for="f_contraindications">Contraindicaciones</label><input id="f_contraindications" class="input" maxlength="100" placeholder="Ninguna" autocomplete="off"></div>
+                <div class="field full">
+                    <span>Propenso a sufrir</span>
+                    <div class="checks" id="f_susceptible"></div>
+                </div>
+                <div class="field full">
+                    <span>Medicación</span>
+                    <div id="f_meds"></div>
+                    <div><button type="button" id="addMed" class="btn btn--sm">Agregar medicamento</button></div>
+                </div>
 
-    <script src="/JS/index.js"></script>
+                <h3>Campamento</h3>
+                <div class="field full"><label for="f_monitor">Monitor</label><select id="f_monitor" class="input"></select></div>
+                <div class="field full"><label class="paidcheck"><input type="checkbox" id="f_isPaid">Ya pagó</label></div>
+            </div>
+        </div>
+        <div class="dialog__foot">
+            <span class="formerror" id="formError" role="alert"></span>
+            <button type="button" id="formCancel" class="btn">Cancelar</button>
+            <button type="submit" id="formSave" class="btn btn--primary">Guardar</button>
+        </div>
+    </form>
+</div>
+
+<div id="monitorModal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="monitorTitle">
+    <form class="dialog dialog--sm" id="monitorForm" novalidate>
+        <div class="dialog__head">
+            <h2 id="monitorTitle">Agregar monitor</h2>
+            <button type="button" id="monitorClose" class="dialog__close" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="dialog__body">
+            <div class="form" style="grid-template-columns:1fr">
+                <div class="field"><label for="m_name">Nombre</label><input id="m_name" class="input" required maxlength="100" autocomplete="off"></div>
+                <div class="field"><label for="m_telephone">Celular <span class="muted">(opcional)</span></label><input id="m_telephone" class="input" inputmode="tel" maxlength="12" autocomplete="off"></div>
+            </div>
+        </div>
+        <div class="dialog__foot">
+            <span class="formerror" id="monitorError" role="alert"></span>
+            <button type="button" id="monitorCancel" class="btn">Cancelar</button>
+            <button type="submit" class="btn btn--primary">Guardar</button>
+        </div>
+    </form>
+</div>
+
+<div id="confirmModal" class="overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="dialog dialog--sm">
+        <div class="confirm-body">
+            <h2 id="confirmTitle">Eliminar</h2>
+            <p id="confirmText" class="muted"></p>
+        </div>
+        <div class="dialog__foot">
+            <button id="confirmCancel" class="btn">Cancelar</button>
+            <button id="confirmOk" class="btn btn--danger-solid">Eliminar</button>
+        </div>
+    </div>
+</div>
+
+<script src="/JS/index.js"></script>

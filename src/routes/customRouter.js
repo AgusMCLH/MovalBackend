@@ -12,66 +12,36 @@ export default class CustomRouter {
     return this.router;
   }
 
-  get(path, policies, middlewares, ...callback) {
-    this.router.get(
-      path,
-      this.handlerPolicies(policies),
-      this.handelerMiddleware(middlewares),
-      this.applyCallback(callback)
-    );
+  get(path, ...handlers) {
+    this.router.get(path, ...this.wrap(handlers));
   }
 
-  post(path, policies, middlewares, ...callback) {
-    this.router.post(
-      path,
-      this.handlerPolicies(policies),
-      this.handelerMiddleware(middlewares),
-      this.applyCallback(callback)
-    );
+  post(path, ...handlers) {
+    this.router.post(path, ...this.wrap(handlers));
   }
 
-  put(path, policies, middlewares, ...callback) {
-    this.router.put(
-      path,
-      this.handlerPolicies(policies),
-      this.handelerMiddleware(middlewares),
-      this.applyCallback(callback)
-    );
+  put(path, ...handlers) {
+    this.router.put(path, ...this.wrap(handlers));
   }
 
-  delete(path, policies, middlewares, ...callback) {
-    this.router.delete(
-      path,
-      this.handlerPolicies(policies),
-      this.handelerMiddleware(middlewares),
-      this.applyCallback(callback)
-    );
+  delete(path, ...handlers) {
+    this.router.delete(path, ...this.wrap(handlers));
   }
 
-  applyCallback(callbacks) {
-    if (callbacks.length > 1) {
-      callbacks = [callbacks[callbacks.length - 1]];
-    }
-    return callbacks.map((callback) => async (...params) => {
-      try {
-        await callback.apply(this, params);
-      } catch (error) {
-        console.log(error);
-        params[1].status(500).send({ status: 'Internal Server Error', error });
-      }
-    });
+  // Los middlewares pasan tal cual; el último handler se envuelve para mapear errores a HTTP.
+  wrap(handlers) {
+    const callback = handlers[handlers.length - 1];
+    return [
+      ...handlers.slice(0, -1),
+      async (req, res) => {
+        try {
+          await callback.call(this, req, res);
+        } catch (error) {
+          if (error.status) return res.status(error.status).json({ error: error.message });
+          console.error(error);
+          res.status(500).json({ error: 'Error interno del servidor' });
+        }
+      },
+    ];
   }
-
-  handlerPolicies = (policies) => (req, res, next) => {
-    return next();
-  };
-
-  handelerMiddleware = (middlewares) => (req, res, next) => {
-    if (middlewares.length === 0) {
-      next();
-    }
-    middlewares.forEach((middleware) => {
-      middleware(req, res, next);
-    });
-  };
 }

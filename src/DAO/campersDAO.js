@@ -1,58 +1,29 @@
-import mongoose from 'mongoose';
 import { Camper } from '../models/camperModel.js';
 
 class CampersDAO {
   constructor() {
     this.model = Camper;
   }
-  async getAllCampers() {
-    try {
-      const campers = await this.model.find().lean();
-      return campers;
-    } catch (error) {
-      throw new Error('Error fetching campers');
-    }
+  getAllCampers(year) {
+    return this.model.find({ year }).sort({ name: 1 }).lean();
   }
-  async getCamperById(id) {
-    try {
-      const camper = await this.model.findById(id).lean();
-      return camper;
-    } catch (error) {
-      throw new Error('Error fetching camper by ID');
-    }
+  getYears() {
+    return this.model.distinct('year');
   }
-  async createCamper(camperData) {
-    console.log('DAO: Creating a new camper with data:', camperData);
-
-    try {
-      const newCamper = await this.model.create(camperData);
-      console.log('DAO: New camper created:', newCamper);
-
-      return newCamper;
-    } catch (error) {
-      console.log('DAO: Error creating camper:', error);
-
-      throw new Error('Error creating camper', error);
-    }
+  getCamperById(id) {
+    return this.model.findById(id).lean();
   }
-  async updateCamper(id, camperData) {
-    try {
-      const updatedCamper = await this.model
-        .findByIdAndUpdate(id, camperData, {
-          new: true,
-        })
-        .lean();
-      return updatedCamper;
-    } catch (error) {
-      throw new Error('Error updating camper');
-    }
+  createCamper(camperData) {
+    return this.model.create(camperData);
   }
-  async deleteCamper(id) {
-    try {
-      await this.model.findByIdAndDelete(id).lean();
-    } catch (error) {
-      throw new Error('Error deleting camper');
-    }
+  updateCamper(id, camperData) {
+    return this.model
+      .findByIdAndUpdate(id, { $set: camperData }, { new: true, runValidators: true })
+      .lean();
+  }
+  deleteCamper(id) {
+    return this.model.findByIdAndDelete(id).lean();
   }
 }
+
 export const campersDAO = new CampersDAO();

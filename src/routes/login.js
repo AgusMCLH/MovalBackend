@@ -1,26 +1,41 @@
+import rateLimit from 'express-rate-limit';
 import CustomRouter from './customRouter.js';
-import { tokensController } from '../controllers/tokensController.js';
-import config from '../utils/config.js';
+import {
+  clearSessionCookie,
+  passwordMatches,
+  setSessionCookie,
+  COOKIE_NAME,
+  verifySession,
+} from '../utils/auth.js';
+
+// Freno a fuerza bruta (por instancia en serverless; la contraseña debe ser larga igualmente).
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Demasiados intentos, esperá unos minutos' },
+});
 
 class LoginRoutes extends CustomRouter {
   init() {
-    this.post('/', [], [], async (req, res) => {
-      const { password } = req.body;
-      if (password === config.movalPass) {
-        const token = await tokensController.createToken();
-
-        return res
-          .status(200)
-          .json({ message: 'Login successful', token: token.token });
-      } else {
-        return res.status(401).json({ error: 'Invalid credentials' });
+    this.get('/', async (req, res) => {
+      if (verifySession(req.cookies?.[COOKIE_NAME])) return res.redirect('/dashboard');
+      res.render('login');
+    });
+    this.post('/', loginLimiter, async (req, res) => {
+      if (!passwordMatches(req.body?.password)) {
+        return res.status(401).json({ error: 'Contraseña incorrecta' });
       }
+      setSessionCookie(res);
+      res.json({ message: 'Login successful' });
     });
-    this.get('/', [], [], async (req, res) => {
-      return res.render('login');
+    this.post('/logout', async (req, res) => {
+      clearSessionCookie(res);
+      res.json({ message: 'Sesión cerrada' });
     });
-    this.get('/status', [], [], async (req, res) => {
-      return res.status(200).json({ status: 'Server is running' });
+    this.get('/status', async (req, res) => {
+      res.json({ status: 'Server is running' });
     });
   }
 }

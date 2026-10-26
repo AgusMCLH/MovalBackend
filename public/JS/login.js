@@ -21,21 +21,26 @@ togglePassword.addEventListener('click', function () {
 // Validación del formulario
 loginForm.addEventListener('submit', async function (e) {
   e.preventDefault();
-  const enteredPassword = passwordInput.value;
-  const response = await fetch('/login', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ password: enteredPassword }),
-  });
-  const result = await response.json();
-  if (response.ok) {
-    const token = result.token;
-    window.location.href = '/api/campers?token=' + token;
-  } else {
-    errorMessage.classList.remove('hidden');
+  const errorText = errorMessage.querySelector('p');
+  try {
+    const response = await fetch('/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: passwordInput.value }),
+    });
+    if (response.ok) {
+      window.location.href = '/dashboard';
+      return;
+    }
+    const result = await response.json().catch(() => ({}));
+    errorText.textContent =
+      response.status === 429
+        ? result.error || 'Demasiados intentos, esperá unos minutos'
+        : 'Contraseña incorrecta. Inténtelo nuevamente.';
+  } catch {
+    errorText.textContent = 'No se pudo conectar con el servidor. Intentá de nuevo.';
   }
+  errorMessage.classList.remove('hidden');
 });
 
 // Remover mensaje de error al escribir
