@@ -19,11 +19,51 @@ export function generateCampersPDF(campers, year, monitors = []) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
   let y = MARGIN;
 
-  const monitorOf = (camper) => monitors.find((monitor) => monitor.id === camper.monitorId);
-  const monitorLabel = (camper) => {
-    const monitor = monitorOf(camper);
-    if (!monitor) return 'Sin asignar';
-    return monitor.telephone ? `${monitor.name} (${monitor.telephone})` : monitor.name;
+  const monitorsOf = (camper) =>
+    camper.monitorIds.map((id) => monitors.find((monitor) => monitor.id === id)).filter(Boolean);
+  const monitorLabel = (camper, withPhone = true) => {
+    const list = monitorsOf(camper);
+    if (!list.length) return 'Sin asignar';
+    return list
+      .map((monitor) => (withPhone && monitor.telephone ? `${monitor.name} (${monitor.telephone})` : monitor.name))
+      .join(', ');
+  };
+  // Las fuentes estándar del PDF solo traen Latin-1 y la puntuación de Windows: emojis y alfabetos
+  // no latinos salían como caracteres corruptos, así que se reemplazan por "?".
+  const clean = (text) =>
+    typeof text === 'string'
+      ? text.replace(/[^\x00-\xFF\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026\u20AC]/gu, '?')
+      : Array.isArray(text)
+        ? text.map(clean)
+        : text;
+  const rawText = doc.text.bind(doc);
+  doc.text = (text, ...args) => rawText(clean(text), ...args);
+
+  // Parte con salto de línea las palabras más anchas que `width` (un nombre de 100 letras sin espacios
+  // no tiene dónde cortar y se salía de la hoja); el resto lo resuelve splitTextToSize.
+  const wrap = (text, width) =>
+    doc.splitTextToSize(
+      clean(String(text)).replace(/\S+/g, (word) => {
+        if (doc.getTextWidth(word) <= width) return word;
+        const parts = [];
+        let part = '';
+        for (const char of word) {
+          if (part && doc.getTextWidth(part + char) > width) {
+            parts.push(part);
+            part = '';
+          }
+          part += char;
+        }
+        return [...parts, part].join('\n');
+      }),
+      width
+    );
+  // Una sola línea: si no entra se corta con "…".
+  const fit = (text, width) => {
+    let value = clean(String(text));
+    if (doc.getTextWidth(value) <= width) return value;
+    while (value && doc.getTextWidth(`${value}…`) > width) value = value.slice(0, -1);
+    return `${value}…`;
   };
   const color = (fn, rgb) => doc[fn](...rgb);
   const font = (style, size) => {
@@ -74,7 +114,7 @@ export function generateCampersPDF(campers, year, monitors = []) {
     { label: 'Nombre', x: MARGIN, w: 62 },
     { label: 'Edad', x: MARGIN + 64, w: 12 },
     { label: 'Cédula', x: MARGIN + 78, w: 24 },
-    { label: 'Monitor', x: MARGIN + 104, w: 46 },
+    { label: 'Monitores', x: MARGIN + 104, w: 70 },
   ];
   const listHeader = () => {
     font('bold', 9);
@@ -93,14 +133,18 @@ export function generateCampersPDF(campers, year, monitors = []) {
     }
     font('normal', 9);
     color('setTextColor', INK);
-    const cells = [camper.name, `${camper.age}`, `${camper.dni}`, monitorLabel(camper)];
+    const cells = [camper.name, `${camper.age}`, `${camper.dni}`];
     cells.forEach((cell, i) => {
-      doc.text(doc.splitTextToSize(cell, cols[i].w)[0] ?? '', cols[i].x, y);
+      doc.text(fit(cell, cols[i].w), cols[i].x, y);
     });
+    // Los monitores pueden ser varios: esa celda ocupa las líneas que necesite.
+    const monitorLines = wrap(monitorLabel(camper, false), cols[3].w);
+    doc.text(monitorLines, cols[3].x, y, { lineHeightFactor: 1.15 });
+    const rowEnd = y + (monitorLines.length - 1) * 4 + 2.2;
     color('setDrawColor', LINE);
     doc.setLineWidth(0.15);
-    doc.line(MARGIN, y + 2.2, PAGE_W - MARGIN, y + 2.2);
-    y += 6.5;
+    doc.line(MARGIN, rowEnd, PAGE_W - MARGIN, rowEnd);
+    y = rowEnd + 4.3;
   });
   if (!campers.length) {
     font('normal', 10);
@@ -127,7 +171,7 @@ export function generateCampersPDF(campers, year, monitors = []) {
           ['Edad', `${camper.age} años`],
           ['Cédula', `${camper.dni}`],
           ['Domicilio', camper.direction],
-          ['Monitor', monitorLabel(camper)],
+          ['Monitores', monitorLabel(camper)],
         ],
       },
       {
@@ -158,7 +202,7 @@ export function generateCampersPDF(campers, year, monitors = []) {
     const measured = sections.map((section) => ({
       ...section,
       rows: section.rows.map(([label, value, warn]) => {
-        const lines = doc.splitTextToSize(String(value), CONTENT_W - LABEL_W);
+        const lines = wrap(value, CONTENT_W - LABEL_W);
         return { label, lines, warn, h: Math.max(lines.length, 1) * LINE_H + 1.0 };
       }),
     }));
@@ -173,7 +217,8 @@ export function generateCampersPDF(campers, year, monitors = []) {
     doc.rect(MARGIN, y, CONTENT_W, 12, 'F');
     font('bold', 14);
     color('setTextColor', [255, 255, 255]);
-    doc.text(doc.splitTextToSize(camper.name, CONTENT_W - 30)[0], MARGIN + 4, y + 8);
+    // Reserva el ancho de "Ficha X de Y" para que un nombre largo no se pise con él.
+    doc.text(fit(camper.name, CONTENT_W - 50), MARGIN + 4, y + 8);
     font('normal', 9);
     doc.text(`Ficha ${index + 1} de ${campers.length}`, PAGE_W - MARGIN - 4, y + 8, {
       align: 'right',

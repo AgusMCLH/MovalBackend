@@ -3,6 +3,7 @@ import { monitorsDAO } from '../DAO/monitorsDAO.js';
 import { campersDAO } from '../DAO/campersDAO.js';
 import config from '../utils/config.js';
 import { HttpError } from '../utils/httpError.js';
+import { parseYearParam } from '../utils/parseYear.js';
 import { toCamperView } from '../utils/camperView.js';
 import {
   createCamperSchema,
@@ -18,12 +19,7 @@ function parseId(id) {
   return id;
 }
 
-function parseYear(year) {
-  if (year === undefined) return config.campYear;
-  const parsed = Number(year);
-  if (!Number.isInteger(parsed)) throw new HttpError(400, 'Año inválido');
-  return parsed;
-}
+const parseYear = (year) => parseYearParam(year, config.campYear);
 
 function parseBody(schema, body) {
   const result = schema.safeParse(body);
@@ -31,12 +27,12 @@ function parseBody(schema, body) {
   return result.data;
 }
 
-// El monitor tiene que existir y ser de la misma edición que el campamentista.
-async function checkMonitor(monitorId, year) {
-  if (!monitorId) return;
-  const monitor = await monitorsDAO.getById(monitorId);
-  if (!monitor) throw new HttpError(400, 'El monitor no existe');
-  if (year !== undefined && monitor.year !== year) {
+// Los monitores tienen que existir y ser de la misma edición que el campamentista.
+async function checkMonitors(monitorIds, year) {
+  if (!monitorIds?.length) return;
+  const found = await monitorsDAO.getByIds(monitorIds);
+  if (found.length !== monitorIds.length) throw new HttpError(400, 'El monitor no existe');
+  if (year !== undefined && found.some((monitor) => monitor.year !== year)) {
     throw new HttpError(400, 'El monitor es de otro campamento');
   }
 }
@@ -60,8 +56,14 @@ class CampersController {
   }
 
   async createCamper(body) {
-    if (!config.isRegistrationOpen()) {
-      throw new HttpError(403, 'Todavía no abrimos inscripciones. Volvé a intentar más adelante.');
+    const status = config.registrationStatus();
+    if (status !== 'open') {
+      throw new HttpError(
+        403,
+        status === 'closed'
+          ? 'Las inscripciones están cerradas.'
+          : 'Todavía no abrimos inscripciones. Volvé a intentar más adelante.'
+      );
     }
     const { authorization, privacyAccepted, secured, ...data } = parseBody(createCamperSchema, body);
 
@@ -84,7 +86,7 @@ class CampersController {
   // Carga manual desde el panel: no depende de la fecha de apertura ni de los checks de la web.
   async createManualCamper(body) {
     const data = parseBody(manualCamperSchema, body);
-    await checkMonitor(data.monitor, data.year ?? config.campYear);
+    await checkMonitors(data.monitors, data.year ?? config.campYear);
     try {
       const camper = await campersDAO.createCamper({
         ...data,
@@ -102,10 +104,10 @@ class CampersController {
 
   async updateCamper(id, body) {
     const data = parseBody(updateCamperSchema, body);
-    if (data.monitor) {
+    if (data.monitors?.length) {
       const current = await campersDAO.getCamperById(parseId(id));
       if (!current) throw new HttpError(404, 'Campamentista no encontrado');
-      await checkMonitor(data.monitor, current.year);
+      await checkMonitors(data.monitors, current.year);
     }
     try {
       const camper = await campersDAO.updateCamper(parseId(id), data);

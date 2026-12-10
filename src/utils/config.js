@@ -21,9 +21,9 @@ if (!Number.isInteger(campYear) || campYear < 2000) {
   throw new Error('CAMP_YEAR debe ser un año válido (ej: 2027)');
 }
 
-const opensAt = new Date(process.env.REGISTRATION_OPENS_AT || '2026-11-27T00:00:00-03:00');
+const opensAt = new Date(process.env.REGISTRATION_OPENS_AT || '2026-12-09T00:00:00-03:00');
 if (Number.isNaN(opensAt.getTime())) {
-  throw new Error('REGISTRATION_OPENS_AT debe ser una fecha ISO válida (ej: 2026-11-27T00:00:00-03:00)');
+  throw new Error('REGISTRATION_OPENS_AT debe ser una fecha ISO válida (ej: 2026-12-09T00:00:00-03:00)');
 }
 
 const config = {
@@ -34,7 +34,7 @@ const config = {
   movalPass: process.env.MOVAL_PASS,
   // Edición del campamento a la que se asignan las nuevas inscripciones.
   campYear,
-  // Las inscripciones abren solas en esta fecha (por defecto 27/11/2026 00:00 UTC-3).
+  // Las inscripciones abren solas en esta fecha (por defecto 09/12/2026 00:00 UTC-3).
   // REGISTRATION_OPEN=false las cierra manualmente aunque la fecha haya pasado.
   registrationOpensAt: opensAt,
   registrationForcedClosed: process.env.REGISTRATION_OPEN === 'false',
@@ -44,10 +44,14 @@ const config = {
     .map((origin) => origin.trim())
     .filter(Boolean),
   sessionHours: 3,
+  // 'open', 'closed' (cerradas a mano con REGISTRATION_OPEN=false) o 'not-yet' (no llegó la fecha).
   // Fuera de producción (local) siempre está abierto, para poder desarrollar y probar.
-  isRegistrationOpen: () =>
-    !config.isProd ||
-    (!config.registrationForcedClosed && Date.now() >= config.registrationOpensAt.getTime()),
+  registrationStatus: () => {
+    if (!config.isProd) return 'open';
+    if (config.registrationForcedClosed) return 'closed';
+    return Date.now() >= config.registrationOpensAt.getTime() ? 'open' : 'not-yet';
+  },
+  isRegistrationOpen: () => config.registrationStatus() === 'open',
 };
 
 export default config;

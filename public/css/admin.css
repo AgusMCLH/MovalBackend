@@ -827,6 +827,8 @@ select.input {
   border-bottom-color: var(--primary);
 }
 
+/* Puede haber varios monitores: ancho acotado y los nombres bajan de línea. */
 .cell-monitor {
-  white-space: nowrap;
+  min-width: 140px;
+  max-width: 240px;
 }

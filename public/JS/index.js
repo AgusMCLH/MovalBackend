@@ -55,7 +55,11 @@ const close = (id) => {
   if (!document.querySelector('.overlay:not(.hidden)')) document.body.style.overflow = '';
 };
 
-const monitorName = (id) => state.monitors.find((monitor) => monitor.id === id)?.name || '';
+const monitorNames = (camper) =>
+  camper.monitorIds
+    .map((id) => state.monitors.find((monitor) => monitor.id === id)?.name)
+    .filter(Boolean)
+    .join(', ');
 
 // ---------- listado de campamentistas ----------
 
@@ -68,7 +72,7 @@ function visibleCampers() {
       state.paid === 'all' || (state.paid === 'paid' ? camper.isPaid : !camper.isPaid);
     const matchesMonitor =
       state.monitorFilter === 'all' ||
-      (state.monitorFilter === 'none' ? !camper.monitorId : camper.monitorId === state.monitorFilter);
+      (state.monitorFilter === 'none' ? !camper.monitorIds.length : camper.monitorIds.includes(state.monitorFilter));
     return matchesSearch && matchesPaid && matchesMonitor;
   });
   if (state.sort) {
@@ -111,7 +115,7 @@ function renderCampers() {
         <td class="cell-age" data-label="Edad">${escapeHtml(camper.age)} años</td>
         <td class="cell-dni" data-label="Cédula">${escapeHtml(camper.dni)}</td>
         <td class="cell-phone" data-label="Contacto padre/tutor">${escapeHtml(camper.parentsCellphone)}</td>
-        <td class="cell-monitor" data-label="Monitor">${escapeHtml(monitorName(camper.monitorId) || 'Sin asignar')}</td>
+        <td class="cell-monitor" data-label="Monitores">${escapeHtml(monitorNames(camper) || 'Sin asignar')}</td>
         <td class="cell-paid">${payButton(camper)}</td>
         <td class="cell-actions">
           <button data-action="view" class="btn btn--sm">Ver ficha</button>
@@ -143,7 +147,7 @@ function renderMonitors() {
   $('monitorBody').innerHTML = state.monitors.length
     ? state.monitors
         .map((monitor) => {
-          const count = state.campers.filter((camper) => camper.monitorId === monitor.id).length;
+          const count = state.campers.filter((camper) => camper.monitorIds.includes(monitor.id)).length;
           return `
       <tr data-id="${escapeHtml(monitor.id)}">
         <td class="cell-name"><span class="person__name">${escapeHtml(monitor.name)}</span></td>
@@ -227,7 +231,7 @@ function askDelete(kind, item) {
   $('confirmText').textContent =
     kind === 'camper'
       ? `¿Seguro que querés eliminar la ficha de ${item.name}? No se puede deshacer.`
-      : `¿Eliminar a ${item.name}? Los chicos que tenga asignados quedan sin monitor.`;
+      : `¿Eliminar a ${item.name}? Los chicos que lo tengan asignado siguen con sus otros monitores.`;
   open('confirmModal');
 }
 
@@ -271,7 +275,7 @@ function openDetail(camper) {
         ${item('Edad', `${camper.age} años`)}
         ${item('Cédula', camper.dni)}
         ${item('Domicilio', camper.direction, true)}
-        ${item('Monitor', monitorName(camper.monitorId) || 'Sin asignar')}
+        ${item('Monitores', monitorNames(camper) || 'Sin asignar')}
         ${item('Pago', camper.isPaid ? 'Pagó' : 'Sin pagar')}
       </dl>
     </section>
@@ -326,17 +330,21 @@ function openCamperForm(camper = null) {
   ).join('');
 
   $('f_meds').replaceChildren(...(camper?.medications.length ? camper.medications : []).map(medRow));
-  $('f_monitor').innerHTML =
-    '<option value="">Sin asignar</option>' +
-    state.monitors
-      .map((monitor) => `<option value="${escapeHtml(monitor.id)}">${escapeHtml(monitor.name)}</option>`)
-      .join('');
+  $('f_monitors').innerHTML = state.monitors.length
+    ? state.monitors
+        .map(
+          (monitor) =>
+            `<label><input type="checkbox" value="${escapeHtml(monitor.id)}"${
+              camper?.monitorIds.includes(monitor.id) ? ' checked' : ''
+            }>${escapeHtml(monitor.name)}</label>`
+        )
+        .join('')
+    : '<span class="muted">Todavía no hay monitores cargados para este campamento.</span>';
 
   if (camper) {
     FIELDS.forEach((field) => {
       $(`f_${field}`).value = noneToEmpty(camper[field] ?? '');
     });
-    $('f_monitor').value = camper.monitorId || '';
     $('f_isPaid').checked = camper.isPaid;
     // Marcas que no están en la lista fija (cargadas a mano antes) se conservan como extra.
     const extra = camper.susceptibleIllness.filter((name) => !SUSCEPTIBLE.includes(name));
@@ -362,7 +370,7 @@ function collectCamper() {
       dosage: row.querySelector('[data-med="dosage"]').value.trim(),
     }))
     .filter((med) => med.name);
-  data.monitor = $('f_monitor').value || null;
+  data.monitors = [...$('f_monitors').querySelectorAll('input:checked')].map((box) => box.value);
   data.isPaid = $('f_isPaid').checked;
   return data;
 }

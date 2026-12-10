@@ -35,7 +35,8 @@ export function toCamperView(camper) {
       )
       .filter((med) => med.name),
     isPaid: camper.isPaid === true,
-    monitorId: camper.monitor ? String(camper.monitor) : null,
+    // Fichas viejas tienen un solo `monitor`; las nuevas, la lista `monitors`.
+    monitorIds: [...new Set([...(camper.monitors ?? []), ...(camper.monitor ? [camper.monitor] : [])].map(String))],
     source: camper.source ?? 'web',
     createdAt: camper.createdAt ?? null,
   };

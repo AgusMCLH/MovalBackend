@@ -51,7 +51,7 @@
                             <th data-sort="age">Edad</th>
                             <th>Cédula</th>
                             <th>Contacto padre/tutor</th>
-                            <th>Monitor</th>
+                            <th>Monitores</th>
                             <th data-sort="isPaid">Pago</th>
                             <th></th>
                         </tr>
@@ -64,7 +64,7 @@
 
     <section id="monitorsView" hidden>
         <div class="toolbar">
-            <p class="muted" style="align-self:center">Los monitores son el referente de cada chico. Asignalos desde la ficha del campamentista.</p>
+            <p class="muted" style="align-self:center">Los monitores son los referentes de cada chico (puede tener más de uno). Asignalos desde la ficha del campamentista.</p>
             <span class="toolbar__spacer"></span>
             <button id="addMonitor" class="btn btn--primary">Agregar monitor</button>
         </div>
@@ -129,7 +129,10 @@
                 </div>
 
                 <h3>Campamento</h3>
-                <div class="field full"><label for="f_monitor">Monitor</label><select id="f_monitor" class="input"></select></div>
+                <div class="field full">
+                    <span>Monitores</span>
+                    <div class="checks" id="f_monitors"></div>
+                </div>
                 <div class="field full"><label class="paidcheck"><input type="checkbox" id="f_isPaid">Ya pagó</label></div>
             </div>
         </div>

@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { monitorsDAO } from '../DAO/monitorsDAO.js';
 import config from '../utils/config.js';
 import { HttpError } from '../utils/httpError.js';
+import { parseYearParam } from '../utils/parseYear.js';
 import { monitorSchema, updateMonitorSchema, formatZodError } from '../utils/camperSchemas.js';
 
 const toView = (monitor) => ({
@@ -24,9 +25,7 @@ function parseBody(schema, body) {
 
 class MonitorsController {
   async getAll(year) {
-    const parsed = year === undefined ? config.campYear : Number(year);
-    if (!Number.isInteger(parsed)) throw new HttpError(400, 'Año inválido');
-    return (await monitorsDAO.getAll(parsed)).map(toView);
+    return (await monitorsDAO.getAll(parseYearParam(year, config.campYear))).map(toView);
   }
 
   async create(body) {

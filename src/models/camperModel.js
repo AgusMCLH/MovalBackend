@@ -25,8 +25,10 @@ const camperSchema = new mongoose.Schema(
     illness: { type: String, required: false, default: 'Ninguna' },
     susceptibleIllness: { type: [String], default: [] },
     medications: { type: [medicationSchema], default: [] },
-    // Monitor (referente) asignado, opcional.
-    monitor: { type: mongoose.Schema.Types.ObjectId, ref: 'Monitor', default: null },
+    // Monitores (referentes) asignados: puede tener más de uno, o ninguno.
+    monitors: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Monitor' }], default: [] },
+    // Formato anterior (un solo monitor). Solo se lee en fichas viejas; al guardar monitors se borra.
+    monitor: { type: mongoose.Schema.Types.ObjectId, ref: 'Monitor' },
     isPaid: { type: Boolean, required: false, default: false },
     // De dónde vino la ficha: formulario del sitio o carga manual desde el panel.
     source: { type: String, enum: ['web', 'manual'], default: 'web' },

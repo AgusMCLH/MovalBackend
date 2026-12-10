@@ -46,6 +46,12 @@ app.use('/login', new LoginRoutes().getRouter());
 app.get('/dashboard', requirePageAuth, (req, res) => {
   res.render('campers', { campYear: config.campYear });
 });
+// Estado público de las inscripciones (no usa la base): la web lo consulta al abrir el formulario
+// para avisar antes de que la familia llene la ficha, sobre todo si se cerraron a mano.
+app.get('/api/registration', (req, res) => {
+  const status = config.registrationStatus();
+  res.json({ open: status === 'open', reason: status, opensAt: config.registrationOpensAt.toISOString() });
+});
 app.use('/api', ensureDb);
 app.use('/api/campers', new CampersCRUD().getRouter());
 app.use('/api/monitors', new MonitorsCRUD().getRouter());

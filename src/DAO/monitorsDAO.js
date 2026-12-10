@@ -8,6 +8,9 @@ class MonitorsDAO {
   getById(id) {
     return Monitor.findById(id).lean();
   }
+  getByIds(ids) {
+    return Monitor.find({ _id: { $in: ids } }).lean();
+  }
   create(data) {
     return Monitor.create(data);
   }
@@ -16,8 +19,11 @@ class MonitorsDAO {
   }
   async delete(id) {
     const monitor = await Monitor.findByIdAndDelete(id).lean();
-    // Los chicos que tenía asignados quedan sin referente.
-    if (monitor) await Camper.updateMany({ monitor: id }, { $unset: { monitor: 1 } });
+    // Los chicos que lo tenían asignado siguen con sus otros monitores (si tienen).
+    if (monitor) {
+      await Camper.updateMany({ monitors: id }, { $pull: { monitors: id } });
+      await Camper.updateMany({ monitor: id }, { $unset: { monitor: 1 } });
+    }
     return monitor;
   }
 }

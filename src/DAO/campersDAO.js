@@ -17,9 +17,10 @@ class CampersDAO {
     return this.model.create(camperData);
   }
   updateCamper(id, camperData) {
-    return this.model
-      .findByIdAndUpdate(id, { $set: camperData }, { new: true, runValidators: true })
-      .lean();
+    const update = { $set: camperData };
+    // Al fijar monitors, el campo viejo `monitor` (un solo monitor) deja de valer.
+    if (camperData.monitors !== undefined) update.$unset = { monitor: 1 };
+    return this.model.findByIdAndUpdate(id, update, { new: true, runValidators: true }).lean();
   }
   deleteCamper(id) {
     return this.model.findByIdAndDelete(id).lean();
