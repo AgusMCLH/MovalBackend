@@ -6,6 +6,7 @@ import path from 'path';
 import handlebars from 'express-handlebars';
 import config from './utils/config.js';
 import { ensureDb } from './utils/db.js';
+import { healthHandler } from './utils/health.js';
 import { requirePageAuth } from './middleware/requireAuth.js';
 import CampersCRUD from './routes/campersCRUD.js';
 import MonitorsCRUD from './routes/monitorsCRUD.js';
@@ -52,6 +53,8 @@ app.get('/api/registration', (req, res) => {
   const status = config.registrationStatus();
   res.json({ open: status === 'open', reason: status, opensAt: config.registrationOpensAt.toISOString() });
 });
+// Health check: va antes de ensureDb para poder informar "failed" en vez de cortar con 503 genérico.
+app.get('/api/health', healthHandler);
 app.use('/api', ensureDb);
 app.use('/api/campers', new CampersCRUD().getRouter());
 app.use('/api/monitors', new MonitorsCRUD().getRouter());
